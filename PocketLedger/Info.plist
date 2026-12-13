@@ -13,6 +13,10 @@
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>UIUserInterfaceStyle</key>
-    <string>Dark</string>
+    <string>Light</string>
+    <key>UIViewControllerBasedStatusBarAppearance</key>
+    <false/>
+    <key>UIStatusBarStyle</key>
+    <string>UIStatusBarStyleDarkContent</string>
 </dict>
 </plist>

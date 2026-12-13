@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import SwiftUI
 
+@MainActor
 final class LedgerStore: ObservableObject {
     @Published private(set) var entries: [Entry] = []
     @Published private(set) var categories: [CategoryItem] = []
@@ -10,7 +11,7 @@ final class LedgerStore: ObservableObject {
     @Published var selectedMonth: Date = DateKey.startOfMonth(Date())
 
     private let fileURL: URL
-    private let seedKey = "PocketLedger.seed.v1"
+    private let seedKey = "PocketLedger.seed.v2"
 
     // MARK: - 生命周期
 
@@ -25,7 +26,7 @@ final class LedgerStore: ObservableObject {
         if entries.isEmpty && categories.isEmpty { seed() }
     }
 
-    // MARK: - 查询
+    // MARK: - 派生数据
 
     var monthKey: String { DateKey.monthKey(selectedMonth) }
 
@@ -34,9 +35,8 @@ final class LedgerStore: ObservableObject {
     }
 
     var todaySpent: Int {
-        let cal = DateKey.calendar
-        return entries
-            .filter { $0.kind == .expense && cal.isDateInToday($0.date) }
+        entries
+            .filter { $0.kind == .expense && DateKey.calendar.isDateInToday($0.date) }
             .reduce(0) { $0 + $1.amount }
     }
 
@@ -50,41 +50,30 @@ final class LedgerStore: ObservableObject {
 
     var monthBalance: Int { monthIncome - monthExpense }
 
-    /// 按日分组、组内按时间倒序
-    var groupedEntries: [DayGroup] {
+    /// 与上月比的变化率（上月为 0 时返回 nil）
+    var balanceChangeRatio: Double? {
         let cal = DateKey.calendar
-        let dict = Dictionary(grouping: monthEntries) { cal.startOfDay(for: $0.date) }
-        return dict
-            .map { DayGroup(day: $0.key, items: $0.value.sorted { $0.date > $1.date }) }
-            .sorted { $0.day > $1.day }
-    }
-
-    /// 过滤 + 分组（搜索用）
-    func groupedEntries(matching keyword: String) -> [DayGroup] {
-        let key = keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !key.isEmpty else { return groupedEntries }
-        let cal = DateKey.calendar
-        let filtered = monthEntries.filter { entry in
-            let categoryName = category(entry.categoryID)?.name.lowercased() ?? ""
-            return entry.note.lowercased().contains(key) || categoryName.contains(key)
-        }
-        let dict = Dictionary(grouping: filtered) { cal.startOfDay(for: $0.date) }
-        return dict
-            .map { DayGroup(day: $0.key, items: $0.value.sorted { $0.date > $1.date }) }
-            .sorted { $0.day > $1.day }
+        guard let prev = cal.date(byAdding: .month, value: -1, to: selectedMonth) else { return nil }
+        let prevKey = DateKey.monthKey(prev)
+        let prevIncome = entries.filter { $0.kind == .income && DateKey.monthKey($0.date) == prevKey }
+            .reduce(0) { $0 + $1.amount }
+        let prevExpense = entries.filter { $0.kind == .expense && DateKey.monthKey($0.date) == prevKey }
+            .reduce(0) { $0 + $1.amount }
+        let prevBalance = prevIncome - prevExpense
+        guard prevBalance != 0 else { return nil }
+        return Double(monthBalance - prevBalance) / Double(abs(prevBalance))
     }
 
     func category(_ id: UUID?) -> CategoryItem? {
-        guard let id = id else { return nil }
+        guard let id else { return nil }
         return categories.first { $0.id == id }
     }
 
     func account(_ id: UUID?) -> Account? {
-        guard let id = id else { return nil }
+        guard let id else { return nil }
         return accounts.first { $0.id == id }
     }
 
-    /// 账户余额 = 期初 + 收入 - 支出（转账两边抵消）
     func balance(of account: Account) -> Int {
         var value = account.openingBalance
         for entry in entries {
@@ -107,7 +96,6 @@ final class LedgerStore: ObservableObject {
         accounts.reduce(0) { $0 + balance(of: $1) }
     }
 
-    /// 分类聚合（仅支出）
     var expenseByCategory: [(category: CategoryItem, total: Int)] {
         var bucket: [UUID: Int] = [:]
         for entry in monthEntries where entry.kind == .expense {
@@ -121,16 +109,60 @@ final class LedgerStore: ObservableObject {
         .sorted { $0.total > $1.total }
     }
 
+    var groupedEntries: [DayGroup] {
+        group(monthEntries)
+    }
+
+    func groupedEntries(matching keyword: String) -> [DayGroup] {
+        let key = keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return groupedEntries }
+        let filtered = monthEntries.filter { entry in
+            let name = category(entry.categoryID)?.name.lowercased() ?? ""
+            let accountName = account(entry.accountID)?.name.lowercased() ?? ""
+            return entry.note.lowercased().contains(key)
+                || name.contains(key)
+                || accountName.contains(key)
+        }
+        return group(filtered)
+    }
+
+    private func group(_ source: [Entry]) -> [DayGroup] {
+        let cal = DateKey.calendar
+        let dict = Dictionary(grouping: source) { cal.startOfDay(for: $0.date) }
+        return dict
+            .map { DayGroup(day: $0.key, items: $0.value.sorted { $0.date > $1.date }) }
+            .sorted { $0.day > $1.day }
+    }
+
+    // MARK: - 预算
+
     func budget(for categoryID: UUID?) -> Budget? {
         budgets.first { $0.monthKey == monthKey && $0.categoryID == categoryID }
     }
 
-    var totalBudget: Int? { budget(for: nil)?.amount }
+    var totalBudget: Int? {
+        budget(for: nil)?.amount
+    }
 
-    func spent(for categoryID: UUID) -> Int {
-        monthEntries
-            .filter { $0.kind == .expense && $0.categoryID == categoryID }
-            .reduce(0) { $0 + $1.amount }
+    var budgetProgress: Double {
+        guard let total = totalBudget, total > 0 else { return 0 }
+        return Double(monthExpense) / Double(total)
+    }
+
+    var budgetRemaining: Int {
+        guard let total = totalBudget else { return 0 }
+        return max(0, total - monthExpense)
+    }
+
+    func setBudget(_ amount: Int, categoryID: UUID? = nil) {
+        if let index = budgets.firstIndex(where: {
+            $0.monthKey == monthKey && $0.categoryID == categoryID
+        }) {
+            budgets[index].amount = amount
+        } else {
+            budgets.append(Budget(categoryID: categoryID, amount: amount, monthKey: monthKey))
+        }
+        persist()
     }
 
     // MARK: - 写入
@@ -159,27 +191,10 @@ final class LedgerStore: ObservableObject {
         persist()
     }
 
-    func addAccount(_ item: Account) {
-        accounts.append(item)
-        persist()
-    }
-
-    func setBudget(_ amount: Int, categoryID: UUID?) {
-        if let index = budgets.firstIndex(where: { $0.monthKey == monthKey && $0.categoryID == categoryID }) {
-            budgets[index].amount = amount
-        } else {
-            budgets.append(Budget(categoryID: categoryID, amount: amount, monthKey: monthKey))
-        }
-        persist()
-    }
-
     func shiftMonth(_ delta: Int) {
-        let cal = DateKey.calendar
-        if let next = cal.date(byAdding: .month, value: delta, to: selectedMonth) {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) {
-                selectedMonth = DateKey.startOfMonth(next)
-            }
-        }
+        guard let next = DateKey.calendar.date(byAdding: .month, value: delta, to: selectedMonth)
+        else { return }
+        selectedMonth = DateKey.startOfMonth(next)
     }
 
     // MARK: - 导出
@@ -189,14 +204,14 @@ final class LedgerStore: ObservableObject {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
         for entry in entries.sorted(by: { $0.date > $1.date }) {
-            let category = category(entry.categoryID)?.name ?? "-"
+            let categoryName = category(entry.categoryID)?.name ?? "-"
             let accountName = account(entry.accountID)?.name ?? "-"
             let note = entry.note.replacingOccurrences(of: ",", with: "，")
             lines.append([
                 formatter.string(from: entry.date),
                 entry.kind.title,
                 Money.plain(entry.amount),
-                category,
+                categoryName,
                 accountName,
                 note
             ].joined(separator: ","))
@@ -243,48 +258,46 @@ final class LedgerStore: ObservableObject {
 
     private func seed() {
         categories = [
-            CategoryItem(name: "餐饮", symbol: "fork.knife", colorHex: "#FF9F0A", kind: .expense),
-            CategoryItem(name: "交通", symbol: "car.fill", colorHex: "#0A84FF", kind: .expense),
-            CategoryItem(name: "购物", symbol: "bag.fill", colorHex: "#BF5AF2", kind: .expense),
-            CategoryItem(name: "居住", symbol: "house.fill", colorHex: "#32D74B", kind: .expense),
-            CategoryItem(name: "娱乐", symbol: "gamecontroller.fill", colorHex: "#FF375F", kind: .expense),
-            CategoryItem(name: "医疗", symbol: "cross.case.fill", colorHex: "#64D2FF", kind: .expense),
-            CategoryItem(name: "学习", symbol: "book.fill", colorHex: "#FFD60A", kind: .expense),
-            CategoryItem(name: "工资", symbol: "banknote.fill", colorHex: "#30D158", kind: .income),
-            CategoryItem(name: "理财", symbol: "chart.line.uptrend.xyaxis", colorHex: "#5E5CE6", kind: .income)
+            CategoryItem(name: "餐饮", symbol: "fork.knife", toneRaw: Tone.amber.rawValue, kind: .expense),
+            CategoryItem(name: "交通", symbol: "car.fill", toneRaw: Tone.sky.rawValue, kind: .expense),
+            CategoryItem(name: "购物", symbol: "bag.fill", toneRaw: Tone.violet.rawValue, kind: .expense),
+            CategoryItem(name: "居住", symbol: "house.fill", toneRaw: Tone.teal.rawValue, kind: .expense),
+            CategoryItem(name: "娱乐", symbol: "gamecontroller.fill", toneRaw: Tone.coral.rawValue, kind: .expense),
+            CategoryItem(name: "医疗", symbol: "cross.case.fill", toneRaw: Tone.mint.rawValue, kind: .expense),
+            CategoryItem(name: "学习", symbol: "book.fill", toneRaw: Tone.gold.rawValue, kind: .expense),
+            CategoryItem(name: "工资", symbol: "banknote.fill", toneRaw: Tone.teal.rawValue, kind: .income),
+            CategoryItem(name: "理财", symbol: "chart.line.uptrend.xyaxis", toneRaw: Tone.violet.rawValue, kind: .income)
         ]
+
         accounts = [
-            Account(name: "现金", symbol: "banknote", colorHex: "#30D158", openingBalance: 0),
-            Account(name: "储蓄卡", symbol: "creditcard", colorHex: "#0A84FF", openingBalance: 0),
-            Account(name: "信用卡", symbol: "creditcard.fill", colorHex: "#FF9F0A",
+            Account(name: "现金", symbol: "banknote", toneRaw: Tone.teal.rawValue, openingBalance: 0),
+            Account(name: "储蓄卡", symbol: "creditcard", toneRaw: Tone.sky.rawValue, openingBalance: 0),
+            Account(name: "信用卡", symbol: "creditcard.fill", toneRaw: Tone.amber.rawValue,
                     openingBalance: 0, isCredit: true)
         ]
 
         let now = Date()
         let cal = DateKey.calendar
-        let foodID = categories[0].id
-        let trafficID = categories[1].id
-        let shopID = categories[2].id
-        let salaryID = categories[7].id
+        let food = categories[0].id
+        let car = categories[1].id
+        let bag = categories[2].id
+        let salary = categories[7].id
+        let saving = accounts[1].id
+        let cash = accounts[0].id
+        let credit = accounts[2].id
 
         entries = [
-            Entry(kind: .expense, amount: 3800, categoryID: foodID,
-                  accountID: accounts[1].id, note: "午饭",
-                  date: cal.date(byAdding: .hour, value: -2, to: now) ?? now),
-            Entry(kind: .expense, amount: 1200, categoryID: trafficID,
-                  accountID: accounts[0].id, note: "地铁",
-                  date: cal.date(byAdding: .hour, value: -5, to: now) ?? now),
-            Entry(kind: .expense, amount: 24900, categoryID: shopID,
-                  accountID: accounts[2].id, note: "键盘垫",
-                  date: cal.date(byAdding: .day, value: -1, to: now) ?? now),
-            Entry(kind: .income, amount: 1500000, categoryID: salaryID,
-                  accountID: accounts[1].id, note: "月薪",
-                  date: cal.date(byAdding: .day, value: -3, to: now) ?? now)
+            Entry(kind: .expense, amount: 3800, categoryID: food, accountID: saving,
+                  note: "午饭", date: cal.date(byAdding: .hour, value: -2, to: now) ?? now),
+            Entry(kind: .expense, amount: 1200, categoryID: car, accountID: cash,
+                  note: "地铁", date: cal.date(byAdding: .hour, value: -5, to: now) ?? now),
+            Entry(kind: .expense, amount: 24900, categoryID: bag, accountID: credit,
+                  note: "键盘垫", date: cal.date(byAdding: .day, value: -1, to: now) ?? now),
+            Entry(kind: .income, amount: 1_500_000, categoryID: salary, accountID: saving,
+                  note: "月薪", date: cal.date(byAdding: .day, value: -3, to: now) ?? now)
         ]
-        budgets = [
-            Budget(categoryID: nil, amount: 600000, monthKey: DateKey.monthKey(now)),
-            Budget(categoryID: foodID, amount: 150000, monthKey: DateKey.monthKey(now))
-        ]
+
+        budgets = [Budget(categoryID: nil, amount: 600_000, monthKey: DateKey.monthKey(now))]
         persist()
     }
 }

@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PocketLedger · 液态玻璃</title>
+<style>
+:root{
+  --ink:#16211D; --sub:#5C6B65; --muted:#93A29C;
+  --teal:#2BB3A3; --teal-deep:#178F82; --teal-soft:#E2F5F3;
+  --coral:#FF7A5C; --coral-soft:#FFEDE8;
+  --sky:#4C9BE8; --sky-soft:#E8F2FD;
+  --amber:#F2B23C; --amber-soft:#FDF2DF;
+  --violet:#8C7BF0; --violet-soft:#EFECFD;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+body{
+  background:#DCE6E4;
+  font-family:-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  display:flex;padding:56px 46px;align-items:flex-start;overflow-x:auto;min-height:100vh;
+}
+.stage{display:flex;gap:34px;align-items:flex-start}
+
+/* ===== 手机外壳 ===== */
+.phone{
+  width:390px;height:844px;border-radius:54px;position:relative;overflow:hidden;
+  background:linear-gradient(170deg,#F8FCFB 0%, #EEF7F5 50%, #E4F0EE 100%);
+  box-shadow:0 45px 90px rgba(24,60,48,.22), 0 0 0 11px #fff, 0 0 0 12px #DDE6E3;
+  flex:0 0 auto;isolation:isolate;
+}
+/* 背景流体色团：玻璃要透出东西才有质感 */
+.blob{position:absolute;border-radius:50%;pointer-events:none;filter:blur(58px);z-index:0}
+.blob.a{width:370px;height:370px;background:rgba(43,179,163,.42);left:-150px;top:-140px;animation:f1 19s ease-in-out infinite alternate}
+.blob.b{width:330px;height:330px;background:rgba(46,146,212,.38);right:-130px;top:180px;animation:f2 23s ease-in-out infinite alternate}
+.blob.c{width:290px;height:290px;background:rgba(255,122,92,.26);left:-100px;bottom:20px;animation:f1 27s ease-in-out infinite alternate-reverse}
+.blob.d{width:270px;height:270px;background:rgba(140,123,240,.30);right:-90px;bottom:-80px;animation:f2 31s ease-in-out infinite alternate-reverse}
+@keyframes f1{from{transform:translate(0,0) scale(1)}to{transform:translate(48px,58px) scale(1.12)}}
+@keyframes f2{from{transform:translate(0,0) scale(1)}to{transform:translate(-52px,46px) scale(1.09)}}
+
+.notch{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:34px;background:#101012;border-radius:20px;z-index:30}
+.status{position:absolute;top:15px;left:0;right:0;display:flex;justify-content:space-between;padding:0 30px;font-size:14px;font-weight:600;color:var(--ink);z-index:31;letter-spacing:.2px}
+
+.screen{position:absolute;inset:0;z-index:2;padding-top:56px;padding-bottom:196px;display:flex;flex-direction:column}
+.scroll{overflow-y:auto;overflow-x:hidden;padding:0 18px;scrollbar-width:none;flex:1}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ===== 液态玻璃卡 ===== */
+.glass{
+  position:relative;border-radius:24px;
+  background:linear-gradient(160deg, rgba(255,255,255,.52) 0%, rgba(255,255,255,.32) 100%);
+  backdrop-filter:blur(26px) saturate(200%);
+  -webkit-backdrop-filter:blur(26px) saturate(200%);
+  border:1px solid rgba(255,255,255,.66);
+  box-shadow:
+    0 10px 26px rgba(26,64,50,.08),
+    0 2px 5px rgba(26,64,50,.04),
+    inset 0 1.4px 0 rgba(255,255,255,.92),
+    inset 0 -1px 0 rgba(22,33,29,.035);
+  overflow:hidden;
+}
+/* 玻璃顶部弧形高光 */
+.glass::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(130% 65% at 50% -10%, rgba(255,255,255,.55), rgba(255,255,255,0) 62%);
+}
+.glass > *{position:relative;z-index:1}
+.glass.md{border-radius:20px}
+
+/* ===== 文字 ===== */
+.h1{font-size:15px;font-weight:600;color:var(--sub);letter-spacing:.2px}
+.big{font-size:42px;font-weight:700;color:var(--ink);letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1.1}
+.ter{font-size:11px;color:var(--muted)}
+
+/* ===== 顶部 ===== */
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:10px 0 18px}
+.head .d{font-size:26px;font-weight:700;color:var(--ink);letter-spacing:-.4px}
+.head .s{font-size:12px;color:var(--muted);margin-top:4px}
+.roundbtn{
+  width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--sub);
+  background:rgba(255,255,255,.55);
+  backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 4px 12px rgba(26,64,50,.07), inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+/* ===== 主卡 ===== */
+.hero{padding:20px;margin-bottom:14px}
+.hero .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.hero .val{margin-bottom:18px}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.mt{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mt .item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px}
+.mt .item .t{font-size:11px;color:var(--sub)}
+.mt .item .v{font-size:14px;font-weight:700;margin-top:1px;font-variant-numeric:tabular-nums}
+.circle{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}
+
+/* ===== 小卡 ===== */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.mini{padding:16px}
+.mini .t{font-size:11px;color:var(--sub);margin-bottom:8px;display:flex;align-items:center;gap:5px}
+.mini .v{font-size:20px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ===== 区块标题 ===== */
+.sec{display:flex;justify-content:space-between;align-items:center;margin:6px 2px 10px}
+.sec b{font-size:15px;font-weight:600;color:var(--ink)}
+.sec span{font-size:12px;color:var(--muted)}
+
+/* ===== 列表行 ===== */
+.row{display:flex;flex-direction:row;align-items:center;gap:12px;padding:12px 16px}
+.row .mid{flex:1;min-width:0}
+.row .mid .n{font-size:14px;font-weight:600;color:var(--ink)}
+.row .mid .s{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .right{text-align:right;flex:0 0 auto}
+.row .right .a{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.row .right .t{font-size:11px;color:var(--muted);margin-top:2px}
+.divider{height:1px;background:rgba(22,33,29,.06);margin-left:58px}
+
+/* ===== 预算 ===== */
+.budget{padding:18px;margin-bottom:14px}
+.budget .line{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.budget .line b{font-size:14px;font-weight:600;color:var(--ink)}
+.track{height:8px;border-radius:4px;background:rgba(22,33,29,.07);overflow:hidden;display:flex}
+.track i{display:block;height:100%;border-radius:4px}
+.budget .foot{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--muted)}
+
+/* ===== 统计三格 ===== */
+.statsum{padding:16px 0;margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr 1fr}
+.statsum .cell{text-align:center;padding:0 6px}
+
+/* ===== 环形 ===== */
+.donutcard{padding:18px;margin-bottom:14px}
+.donutrow{display:flex;flex-direction:row;align-items:center;gap:18px}
+.donutwrap{position:relative;flex:0 0 auto;width:132px;height:132px}
+.donutwrap .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.legend{flex:1;display:flex;flex-direction:column;gap:9px}
+.legend .li{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px}
+.legend .dot{width:8px;height:8px;border-radius:3px;flex:0 0 auto}
+.legend .nm{color:var(--sub);flex:1}
+.legend .pc{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ===== 搜索 ===== */
+.search{
+  display:flex;flex-direction:row;align-items:center;gap:9px;padding:12px 15px;margin-bottom:14px;border-radius:16px;
+  background:rgba(255,255,255,.55);
+  backdrop-filter:blur(22px) saturate(190%);-webkit-backdrop-filter:blur(22px) saturate(190%);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 4px 14px rgba(26,64,50,.06), inset 0 1px 0 rgba(255,255,255,.88);
+}
+.search span{font-size:13px;color:var(--muted)}
+
+/* ===== 日分组 ===== */
+.dg{margin-bottom:12px}
+.dh{display:flex;flex-direction:row;justify-content:space-between;padding:0 8px 7px;font-size:11px}
+.dh .d{color:var(--sub);font-weight:600}
+.dh .n{color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* ===== 主按钮：底部通栏胶囊 ===== */
+.fabbar{position:absolute;left:18px;right:18px;bottom:98px;z-index:18}
+.fab{
+  position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:9px;
+  width:100%;height:62px;border-radius:31px;overflow:hidden;
+  /* 液态玻璃：半透明彩色玻璃 */
+  background:linear-gradient(155deg,
+      rgba(58,207,192,.90) 0%,
+      rgba(34,175,160,.92) 46%,
+      rgba(23,143,130,.95) 100%);
+  backdrop-filter:blur(30px) saturate(200%);
+  -webkit-backdrop-filter:blur(30px) saturate(200%);
+  border:1px solid rgba(255,255,255,.40);
+  box-shadow:
+    0 16px 32px rgba(23,143,130,.32),
+    0 4px 9px rgba(23,143,130,.20),
+    inset 0 1.6px 0 rgba(255,255,255,.62),
+    inset 0 -1.4px 0 rgba(0,0,0,.07);
+}
+/* 表面流动高光 */
+.fab::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(120% 78% at 20% -8%, rgba(255,255,255,.48) 0%, rgba(255,255,255,0) 56%),
+    radial-gradient(90% 65% at 86% 116%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 62%);
+}
+/* 超大热区：向外扩 14px */
+.fab::after{content:"";position:absolute;inset:-14px;border-radius:45px;pointer-events:auto}
+.fab .ficon{
+  position:relative;z-index:2;width:30px;height:30px;border-radius:50%;flex:0 0 auto;
+  display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.26);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+}
+.fab .ftext{
+  position:relative;z-index:2;font-size:17px;font-weight:700;color:#fff;
+  letter-spacing:1.5px;text-shadow:0 1px 2px rgba(0,0,0,.10);
+}
+
+/* ===== 底部 tab 栏：液态玻璃 ===== */
+.tabbar{
+  position:absolute;left:18px;right:18px;bottom:24px;height:64px;border-radius:32px;
+  display:flex;flex-direction:row;align-items:center;padding:6px;z-index:15;
+  background:linear-gradient(165deg, rgba(255,255,255,.42), rgba(255,255,255,.22));
+  backdrop-filter:blur(44px) saturate(225%);
+  -webkit-backdrop-filter:blur(44px) saturate(225%);
+  border:1px solid rgba(255,255,255,.58);
+  box-shadow:
+    0 12px 30px rgba(26,64,50,.10),
+    0 2px 6px rgba(26,64,50,.045),
+    inset 0 1.5px 0 rgba(255,255,255,.85),
+    inset 0 -1px 0 rgba(22,33,29,.03);
+  overflow:hidden;
+  touch-action:none;
+}
+.tabbar::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 60% at 50% -20%, rgba(255,255,255,.6), rgba(255,255,255,0) 64%);
+}
+/* ===== 液态高光块：跟着手指滑动的果冻 ===== */
+.tab-pill{
+  position:absolute;top:6px;bottom:6px;left:6px;width:0;
+  border-radius:26px;z-index:0;pointer-events:none;
+  background:linear-gradient(160deg, rgba(255,255,255,.90), rgba(255,255,255,.58));
+  backdrop-filter:blur(16px) saturate(200%);
+  -webkit-backdrop-filter:blur(16px) saturate(200%);
+  border:1px solid rgba(255,255,255,.95);
+  box-shadow:
+    0 4px 12px rgba(26,64,50,.10),
+    0 1px 2px rgba(26,64,50,.05),
+    inset 0 1.8px 0 rgba(255,255,255,1),
+    inset 0 -1.2px 0 rgba(22,33,29,.05);
+  will-change:left,width;
+}
+.tab-pill::after{
+  content:"";position:absolute;inset:-6px;border-radius:32px;pointer-events:none;
+  background:radial-gradient(60% 80% at 50% 50%, rgba(43,179,163,.20), rgba(43,179,163,0) 72%);
+  opacity:0;transition:opacity .3s ease;
+}
+.tabbar.active .tab-pill::after{opacity:1}
+
+.tab{
+  position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  color:#9EADA7;padding:8px 0;
+  transition:color .26s cubic-bezier(.34,1.56,.64,1), transform .26s cubic-bezier(.34,1.56,.64,1);
+  -webkit-user-select:none;user-select:none;
+}
+.tab.on{color:var(--teal-deep)}
+.tab.press{transform:scale(.90)}
+.tab .ic{width:20px;height:20px;display:grid;place-items:center}
+.tab .lb{font-size:10px;font-weight:600}
+
+/* ===== 我的 ===== */
+.profile{padding:18px;display:flex;flex-direction:row;align-items:center;gap:14px;margin-bottom:14px}
+.avatar{
+  width:54px;height:54px;border-radius:18px;display:grid;place-items:center;color:#fff;flex:0 0 auto;
+  background:linear-gradient(145deg,#2BB3A3,#2E92D4);
+  box-shadow:0 8px 18px rgba(46,146,212,.28), inset 0 1px 0 rgba(255,255,255,.45);
+}
+.listcard{padding:18px;margin-bottom:14px}
+.listcard .h{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;display:flex;flex-direction:row;justify-content:space-between;align-items:center}
+.listcard .h .add{font-size:12px;color:var(--teal-deep);font-weight:600}
+.arow{display:flex;flex-direction:row;align-items:center;gap:12px;padding:9px 0}
+.arow .n{flex:1;font-size:14px;color:var(--ink);font-weight:500}
+.arow .v{font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.catgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.cat{
+  display:flex;flex-direction:row;align-items:center;gap:6px;padding:9px 10px;border-radius:13px;
+  background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6);
+  font-size:11px;color:var(--sub);font-weight:500;
+}
+
+/* ===== 记一笔 ===== */
+.sheethead{display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:4px 18px 16px}
+.closex{
+  width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--sub);
+  background:rgba(255,255,255,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 4px 12px rgba(26,64,50,.07), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.sheethead b{font-size:16px;color:var(--ink);font-weight:600}
+.kinds{display:flex;flex-direction:row;gap:8px;padding:0 18px;margin-bottom:14px}
+.kind{
+  flex:1;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;
+  padding:11px 0;border-radius:15px;font-size:13px;font-weight:600;color:var(--sub);
+  background:rgba(255,255,255,.55);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 3px 10px rgba(26,64,50,.05), inset 0 1px 0 rgba(255,255,255,.85);
+}
+.kind.on{
+  background:linear-gradient(150deg,rgba(255,138,112,.95),rgba(242,96,60,.95));
+  color:#fff;border-color:rgba(255,255,255,.4);
+  box-shadow:0 10px 22px rgba(255,122,92,.34), inset 0 1.2px 0 rgba(255,255,255,.5);
+}
+.amountbox{margin:0 18px 18px;padding:22px;display:flex;flex-direction:row;align-items:baseline;justify-content:center;gap:4px}
+.amountbox .cur{font-size:22px;font-weight:600;color:var(--muted)}
+.amountbox .val{font-size:46px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.lbl{font-size:11px;color:var(--muted);padding:0 18px 9px;font-weight:600}
+.cats{margin:0 18px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.catcell{
+  display:flex;flex-direction:column;align-items:center;gap:7px;padding:11px 0;border-radius:17px;
+  background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.62);
+  font-size:11px;color:var(--sub);font-weight:500;
+  box-shadow:0 3px 10px rgba(26,64,50,.04), inset 0 1px 0 rgba(255,255,255,.85);
+}
+.catcell.on{
+  background:linear-gradient(150deg,rgba(253,242,223,.95),rgba(250,230,193,.92));
+  color:var(--ink);border-color:rgba(242,178,60,.5);
+  box-shadow:0 10px 22px rgba(242,178,60,.28), inset 0 1px 0 rgba(255,255,255,.8);
+}
+.catcell .b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.accs{display:flex;flex-direction:row;gap:8px;padding:0 18px}
+.acc{
+  padding:9px 14px;border-radius:19px;font-size:12px;color:var(--sub);
+  display:flex;flex-direction:row;align-items:center;gap:5px;
+  background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 3px 10px rgba(26,64,50,.04), inset 0 1px 0 rgba(255,255,255,.85);
+}
+.acc.on{
+  background:linear-gradient(150deg,rgba(96,175,240,.95),rgba(60,140,215,.95));
+  color:#fff;border-color:rgba(255,255,255,.4);
+  box-shadow:0 10px 22px rgba(76,155,232,.32), inset 0 1.2px 0 rgba(255,255,255,.5);
+}
+.inlinefield{
+  display:flex;flex-direction:row;align-items:center;gap:10px;margin:0 18px 10px;padding:14px 16px;
+  border-radius:16px;font-size:14px;color:var(--sub);
+  background:rgba(255,255,255,.55);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 4px 12px rgba(26,64,50,.05), inset 0 1px 0 rgba(255,255,255,.88);
+}
+.savebtn{
+  margin:8px 18px 0;padding:16px;border-radius:18px;text-align:center;color:#fff;font-size:16px;font-weight:700;
+  background:linear-gradient(100deg,rgba(58,207,192,.96),rgba(46,146,212,.96));
+  border:1px solid rgba(255,255,255,.4);
+  box-shadow:0 14px 28px rgba(46,146,212,.34), inset 0 1.4px 0 rgba(255,255,255,.5);
+}
+
+.sf{width:18px;height:18px;display:inline-block;vertical-align:-3px}
+.sf.s14{width:15px;height:15px}
+.sf.s11{width:12px;height:12px}
+.caption{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:11px;color:rgba(22,33,29,.26);letter-spacing:3px;z-index:16;font-weight:600}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="i-food"><path d="M7 3v7M4.5 3v7M7 10v11M17 3c-1.6 1.4-2.4 3.6-2.4 6s.8 4 2.4 4v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-car"><path d="M4 16h16M5.5 16v2.5M18.5 16v2.5M4.5 16v-4l2-5.2A2 2 0 0 1 8.4 5.5h7.2a2 2 0 0 1 1.9 1.3L19.5 12v4M7 12.5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-bag"><path d="M5.5 8h13l-1.2 12.5H6.7L5.5 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-house"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v10h12V10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-game"><rect x="3.5" y="8" width="17" height="9" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.5 12.5h3M9 11v3M15.5 11.8h.01M17.6 13.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></g>
+  <g id="i-med"><rect x="4" y="6.5" width="16" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10v6M9 13h6M8.5 6.5V4.8h7v1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-book"><path d="M5 4.5h6.5a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M19 4.5h-4.5a2 2 0 0 0-1 .3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-money"><rect x="2.8" y="7" width="18.4" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></g>
+  <g id="i-chart"><path d="M4 19.5h16M6.5 16l4.2-5.5 3.4 2.8L18 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-card"><rect x="2.8" y="6" width="18.4" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.8 10h18.4" stroke="currentColor" stroke-width="1.8"/></g>
+  <g id="i-cash"><rect x="2.8" y="7" width="18.4" height="10.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 9.8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-up"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-down"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-target"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></g>
+  <g id="i-lock"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></g>
+  <g id="i-drive"><rect x="3.5" y="5" width="17" height="6.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="12.6" width="17" height="6.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 8.2h.01M7 15.8h.01" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></g>
+  <g id="i-export"><path d="M12 15V4.5M8 8 12 4l4 4M4.5 14v4.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-swap"><path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-note"><path d="M5 7h14M5 12h14M5 17h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-cal"><rect x="3.8" y="5.5" width="16.4" height="14.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.8 10h16.4M8.4 3.8v3.2M15.6 3.8v3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-search"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></g>
+  <g id="i-grid"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/></g>
+  <g id="i-list"><path d="M4 6.5h16M4 12h16M4 17.5h11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></g>
+  <g id="i-user"><circle cx="12" cy="8.6" r="3.8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4.8 20c.9-3.7 3.7-5.6 7.2-5.6s6.3 1.9 7.2 5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></g>
+  <g id="i-plus"><path d="M12 5.5v13M5.5 12h13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></g>
+  <g id="i-x"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></g>
+  <g id="i-bell"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5S6.5 14 6.5 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 18.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+</defs></svg>
+
+<div class="stage">
+
+  <!-- ==================== 总览 ==================== -->
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="status"><span>9:41</span><span>▮▮▮ ⋯ ▮</span></div>
+    <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div><div class="blob d"></div>
+
+    <div class="screen">
+      <div class="scroll">
+        <div class="head">
+          <div>
+            <div class="d">12 月</div>
+            <div class="s">2026 年 · 第 50 周</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <div class="roundbtn"><svg class="sf s14"><use href="#i-search"/></svg></div>
+            <div class="roundbtn"><svg class="sf s14"><use href="#i-bell"/></svg></div>
+          </div>
+        </div>
+
+        <div class="glass hero">
+          <div class="top">
+            <span class="h1">本月结余</span>
+            <span class="pill" style="background:rgba(226,245,243,.9);color:var(--teal-deep)">
+              <svg class="sf s11"><use href="#i-chart"/></svg> +18.3%
+            </span>
+          </div>
+          <div class="big val">14,721</div>
+          <div class="mt">
+            <div class="item" style="background:rgba(226,245,243,.85)">
+              <div class="circle" style="background:rgba(43,179,163,.22);color:var(--teal-deep)">
+                <svg class="sf s14"><use href="#i-down"/></svg></div>
+              <div><div class="t">收入</div><div class="v" style="color:var(--teal-deep)">15,000</div></div>
+            </div>
+            <div class="item" style="background:rgba(255,237,232,.9)">
+              <div class="circle" style="background:rgba(255,122,92,.22);color:#F2603C">
+                <svg class="sf s14"><use href="#i-up"/></svg></div>
+              <div><div class="t">支出</div><div class="v" style="color:#F2603C">299</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div class="glass mini">
+            <div class="t"><svg class="sf s11" style="color:var(--coral)"><use href="#i-up"/></svg> 今日支出</div>
+            <div class="v">50</div>
+          </div>
+          <div class="glass mini">
+            <div class="t"><svg class="sf s11" style="color:var(--sky)"><use href="#i-list"/></svg> 本月笔数</div>
+            <div class="v">4 笔</div>
+          </div>
+        </div>
+
+        <div class="glass budget">
+          <div class="line">
+            <b>12 月预算</b>
+            <span style="font-size:12px;color:var(--teal-deep);font-weight:600">还剩 5,701</span>
+          </div>
+          <div class="track"><i style="width:5%;background:linear-gradient(90deg,#37CBBB,#1D9E92)"></i></div>
+          <div class="foot"><span>已花 299 / 6,000</span><span>5%</span></div>
+        </div>
+
+        <div class="sec"><b>最近记录</b><span>查看全部</span></div>
+        <div class="glass md">
+          <div class="row">
+            <div class="circle" style="width:40px;height:40px;background:var(--amber-soft);color:#D99114">
+              <svg class="sf"><use href="#i-food"/></svg></div>
+            <div class="mid"><div class="n">餐饮</div><div class="s">午饭 · 储蓄卡</div></div>
+            <div class="right"><div class="a" style="color:#F2603C">-38</div><div class="t">21:41</div></div>
+          </div>
+          <div class="divider"></div>
+          <div class="row">
+            <div class="circle" style="width:40px;height:40px;background:var(--sky-soft);color:var(--sky)">
+              <svg class="sf"><use href="#i-car"/></svg></div>
+            <div class="mid"><div class="n">交通</div><div class="s">地铁 · 现金</div></div>
+            <div class="right"><div class="a" style="color:#F2603C">-12</div><div class="t">18:41</div></div>
+          </div>
+          <div class="divider"></div>
+          <div class="row">
+            <div class="circle" style="width:40px;height:40px;background:var(--violet-soft);color:var(--violet)">
+              <svg class="sf"><use href="#i-bag"/></svg></div>
+            <div class="mid"><div class="n">购物</div><div class="s">键盘垫 · 信用卡</div></div>
+            <div class="right"><div class="a" style="color:#F2603C">-249</div><div class="t">昨天</div></div>
+          </div>
+          <div class="divider"></div>
+          <div class="row">
+            <div class="circle" style="width:40px;height:40px;background:var(--teal-soft);color:var(--teal-deep)">
+              <svg class="sf"><use href="#i-money"/></svg></div>
+            <div class="mid"><div class="n">工资</div><div class="s">月薪 · 储蓄卡</div></div>
+            <div class="right"><div class="a" style="color:var(--teal-deep)">+15,000</div><div class="t">12/10</div></div>
+          </div>
+        </div>
+        <div style="height:24px"></div>
+      </div>
+    </div>
+
+    <div class="fabbar">
+      <div class="fab">
+        <span class="ficon"><svg class="sf" style="width:20px;height:20px"><use href="#i-plus"/></svg></span>
+        <span class="ftext">记一笔</span>
+      </div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab-pill"></div>
+      <div class="tab on"><span class="ic"><svg class="sf"><use href="#i-grid"/></svg></span><span class="lb">总览</span></div>
+      <div class="tab"><span class="ic"><svg class="sf"><use href="#i-list"/></svg></span><span class="lb">明细</span></div>
+      <div class="tab"><span class="ic"><svg class="sf"><use href="#i-user"/></svg></span><span class="lb">我的</span></div>
+    </div>
+    <div class="caption">总览</div>
+  </div>
+
+  <!-- ==================== 明细 + 统计 ==================== -->
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="status"><span>9:41</span><span>▮▮▮ ⋯ ▮</span></div>
+    <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div><div class="blob d"></div>
+
+    <div class="screen">
+      <div class="scroll">
+        <div class="head">
+          <div>
+            <div class="d">明细</div>
+            <div class="s">12 月 · 共 4 笔</div>
+          </div>
+          <div class="roundbtn"><svg class="sf s14"><use href="#i-cal"/></svg></div>
+        </div>
+
+        <div class="glass statsum">
+          <div class="cell">
+            <div class="ter" style="margin-bottom:6px">收入</div>
+            <div style="font-size:16px;font-weight:700;color:var(--teal-deep);font-variant-numeric:tabular-nums">15,000</div>
+          </div>
+          <div class="cell" style="border-left:1px solid rgba(22,33,29,.07);border-right:1px solid rgba(22,33,29,.07)">
+            <div class="ter" style="margin-bottom:6px">支出</div>
+            <div style="font-size:16px;font-weight:700;color:#F2603C;font-variant-numeric:tabular-nums">299</div>
+          </div>
+          <div class="cell">
+            <div class="ter" style="margin-bottom:6px">结余</div>
+            <div style="font-size:16px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums">14,701</div>
+          </div>
+        </div>
+
+        <div class="glass donutcard">
+          <div class="donutrow">
+            <div class="donutwrap">
+              <svg width="132" height="132" viewBox="0 0 132 132">
+                <g transform="rotate(-90 66 66)">
+                  <circle cx="66" cy="66" r="54" fill="none" stroke="rgba(22,33,29,.055)" stroke-width="18"/>
+                  <circle cx="66" cy="66" r="54" fill="none" stroke="#F2B23C" stroke-width="18"
+                          stroke-dasharray="207 340" stroke-linecap="round"/>
+                  <circle cx="66" cy="66" r="54" fill="none" stroke="#8C7BF0" stroke-width="18"
+                          stroke-dasharray="62 340" stroke-dashoffset="-215" stroke-linecap="round"/>
+                  <circle cx="66" cy="66" r="54" fill="none" stroke="#4C9BE8" stroke-width="18"
+                          stroke-dasharray="10 340" stroke-dashoffset="-285" stroke-linecap="round"/>
+                </g>
+              </svg>
+              <div class="ctr"><div class="ter" style="font-size:10px">总支出</div>
+                <div style="font-size:16px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums">299</div></div>
+            </div>
+            <div class="legend">
+              <div class="li"><span class="dot" style="background:#F2B23C"></span><span class="nm">餐饮</span><span class="pc">83%</span></div>
+              <div class="li"><span class="dot" style="background:#8C7BF0"></span><span class="nm">购物</span><span class="pc">12%</span></div>
+              <div class="li"><span class="dot" style="background:#4C9BE8"></span><span class="nm">交通</span><span class="pc">5%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="search">
+          <svg class="sf s14" style="color:var(--muted)"><use href="#i-search"/></svg>
+          <span>搜索备注或分类</span>
+        </div>
+
+        <div class="dg">
+          <div class="dh"><span class="d">今天</span><span class="n">-50</span></div>
+          <div class="glass md">
+            <div class="row">
+              <div class="circle" style="width:40px;height:40px;background:var(--amber-soft);color:#D99114">
+                <svg class="sf"><use href="#i-food"/></svg></div>
+              <div class="mid"><div class="n">餐饮</div><div class="s">午饭 · 储蓄卡</div></div>
+              <div class="right"><div class="a" style="color:#F2603C">-38</div><div class="t">21:41</div></div>
+            </div>
+            <div class="divider"></div>
+            <div class="row">
+              <div class="circle" style="width:40px;height:40px;background:var(--sky-soft);color:var(--sky)">
+                <svg class="sf"><use href="#i-car"/></svg></div>
+              <div class="mid"><div class="n">交通</div><div class="s">地铁 · 现金</div></div>
+              <div class="right"><div class="a" style="color:#F2603C">-12</div><div class="t">18:41</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dg">
+          <div class="dh"><span class="d">昨天</span><span class="n">-249</span></div>
+          <div class="glass md">
+            <div class="row">
+              <div class="circle" style="width:40px;height:40px;background:var(--violet-soft);color:var(--violet)">
+                <svg class="sf"><use href="#i-bag"/></svg></div>
+              <div class="mid"><div class="n">购物</div><div class="s">键盘垫 · 信用卡</div></div>
+              <div class="right"><div class="a" style="color:#F2603C">-249</div><div class="t">14:20</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dg">
+          <div class="dh"><span class="d">12 月 10 日 · 周四</span><span class="n" style="color:var(--teal-deep)">+15,000</span></div>
+          <div class="glass md">
+            <div class="row">
+              <div class="circle" style="width:40px;height:40px;background:var(--teal-soft);color:var(--teal-deep)">
+                <svg class="sf"><use href="#i-money"/></svg></div>
+              <div class="mid"><div class="n">工资</div><div class="s">月薪 · 储蓄卡</div></div>
+              <div class="right"><div class="a" style="color:var(--teal-deep)">+15,000</div><div class="t">09:00</div></div>
+            </div>
+          </div>
+        </div>
+        <div style="height:24px"></div>
+      </div>
+    </div>
+
+    <div class="fabbar">
+      <div class="fab">
+        <span class="ficon"><svg class="sf" style="width:20px;height:20px"><use href="#i-plus"/></svg></span>
+        <span class="ftext">记一笔</span>
+      </div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab-pill"></div>
+      <div class="tab"><span class="ic"><svg class="sf"><use href="#i-grid"/></svg></span><span class="lb">总览</span></div>
+      <div class="tab on"><span class="ic"><svg class="sf"><use href="#i-list"/></svg></span><span class="lb">明细</span></div>
+      <div class="tab"><span class="ic"><svg class="sf"><use href="#i-user"/></svg></span><span class="lb">我的</span></div>
+    </div>
+    <div class="caption">明细 + 统计</div>
+  </div>
+
+  <!-- ==================== 我的 ==================== -->
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="status"><span>9:41</span><span>▮▮▮ ⋯ ▮</span></div>
+    <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div><div class="blob d"></div>
+
+    <div class="screen">
+      <div class="scroll">
+        <div class="head">
+          <div>
+            <div class="d">我的</div>
+            <div class="s">本地账本 · 不上传</div>
+          </div>
+        </div>
+
+        <div class="glass profile">
+          <div class="avatar"><svg class="sf" style="width:26px;height:26px"><use href="#i-money"/></svg></div>
+          <div style="flex:1">
+            <div style="font-size:16px;font-weight:700;color:var(--ink)">我的账本</div>
+            <div class="ter" style="margin-top:4px">净资产 14,721 · 4 笔记录</div>
+          </div>
+          <span style="font-size:13px;color:var(--muted)">›</span>
+        </div>
+
+        <div class="glass listcard">
+          <div class="h">账户余额</div>
+          <div class="arow">
+            <div class="circle" style="background:var(--teal-soft);color:var(--teal-deep)">
+              <svg class="sf s14"><use href="#i-cash"/></svg></div>
+            <span class="n">现金</span><span class="v" style="color:#F2603C">-12</span>
+          </div>
+          <div class="arow">
+            <div class="circle" style="background:var(--sky-soft);color:var(--sky)">
+              <svg class="sf s14"><use href="#i-card"/></svg></div>
+            <span class="n">储蓄卡</span><span class="v">1,499,962</span>
+          </div>
+          <div class="arow">
+            <div class="circle" style="background:var(--amber-soft);color:#D99114">
+              <svg class="sf s14"><use href="#i-card"/></svg></div>
+            <span class="n">信用卡</span><span class="v" style="color:#F2603C">-249</span>
+          </div>
+        </div>
+
+        <div class="glass listcard">
+          <div class="arow">
+            <div class="circle" style="background:var(--violet-soft);color:var(--violet)">
+              <svg class="sf s14"><use href="#i-target"/></svg></div>
+            <div style="flex:1">
+              <div style="font-size:14px;color:var(--ink);font-weight:500">12 月总预算</div>
+              <div class="ter" style="margin-top:3px">点数字直接改</div>
+            </div>
+            <div style="display:flex;flex-direction:row;align-items:center;gap:6px;
+                        padding:6px 12px;border-radius:14px;
+                        background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);
+                        box-shadow:inset 0 1px 0 rgba(255,255,255,.95)">
+              <span style="font-size:11px;color:var(--muted)">¥</span>
+              <span style="font-size:15px;font-weight:700;color:var(--ink);
+                           font-variant-numeric:tabular-nums;letter-spacing:-.2px">6,000</span>
+            </div>
+          </div>
+          <div style="height:1px;background:rgba(22,33,29,.06);margin:2px 0 10px"></div>
+          <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:0 2px">
+            <span class="ter">已用 299 · 剩 5,701</span>
+            <div class="track" style="width:120px;height:6px">
+              <i style="width:5%;background:linear-gradient(90deg,#37CBBB,#1D9E92)"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass listcard">
+          <div class="h">分类管理 <span class="add">＋ 新建</span></div>
+          <div class="catgrid">
+            <div class="cat"><svg class="sf s11" style="color:#D99114"><use href="#i-food"/></svg>餐饮</div>
+            <div class="cat"><svg class="sf s11" style="color:var(--sky)"><use href="#i-car"/></svg>交通</div>
+            <div class="cat"><svg class="sf s11" style="color:var(--violet)"><use href="#i-bag"/></svg>购物</div>
+            <div class="cat"><svg class="sf s11" style="color:var(--teal-deep)"><use href="#i-house"/></svg>居住</div>
+            <div class="cat"><svg class="sf s11" style="color:#F2603C"><use href="#i-game"/></svg>娱乐</div>
+            <div class="cat"><svg class="sf s11" style="color:#38A8C9"><use href="#i-med"/></svg>医疗</div>
+            <div class="cat"><svg class="sf s11" style="color:#C79A2E"><use href="#i-book"/></svg>学习</div>
+            <div class="cat"><svg class="sf s11" style="color:var(--teal-deep)"><use href="#i-money"/></svg>工资</div>
+            <div class="cat"><svg class="sf s11" style="color:var(--violet)"><use href="#i-chart"/></svg>理财</div>
+          </div>
+        </div>
+
+        <div class="glass listcard">
+          <div class="arow">
+            <div class="circle" style="background:var(--sky-soft);color:var(--sky)">
+              <svg class="sf s14"><use href="#i-export"/></svg></div>
+            <span class="n">导出账目 CSV</span>
+          </div>
+          <div style="height:1px;background:rgba(22,33,29,.06)"></div>
+          <div class="arow">
+            <div class="circle" style="background:rgba(22,33,29,.05);color:var(--muted)">
+              <svg class="sf s14"><use href="#i-drive"/></svg></div>
+            <span class="n">本地存储</span>
+            <span style="font-size:11px;color:var(--muted)">ledger.json</span>
+          </div>
+          <div style="height:1px;background:rgba(22,33,29,.06)"></div>
+          <div class="arow">
+            <div class="circle" style="background:var(--teal-soft);color:var(--teal-deep)">
+              <svg class="sf s14"><use href="#i-lock"/></svg></div>
+            <span class="n">隐私</span>
+            <span style="font-size:11px;color:var(--muted)">不上传</span>
+          </div>
+        </div>
+        <div style="height:24px"></div>
+      </div>
+    </div>
+
+    <div class="fabbar">
+      <div class="fab">
+        <span class="ficon"><svg class="sf" style="width:20px;height:20px"><use href="#i-plus"/></svg></span>
+        <span class="ftext">记一笔</span>
+      </div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab-pill"></div>
+      <div class="tab"><span class="ic"><svg class="sf"><use href="#i-grid"/></svg></span><span class="lb">总览</span></div>
+      <div class="tab"><span class="ic"><svg class="sf"><use href="#i-list"/></svg></span><span class="lb">明细</span></div>
+      <div class="tab on"><span class="ic"><svg class="sf"><use href="#i-user"/></svg></span><span class="lb">我的</span></div>
+    </div>
+    <div class="caption">我的</div>
+  </div>
+
+  <!-- ==================== 记一笔 ==================== -->
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="status"><span>9:41</span><span>▮▮▮ ⋯ ▮</span></div>
+    <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div><div class="blob d"></div>
+
+    <div class="screen" style="padding-bottom:24px">
+      <div class="sheethead">
+        <div class="closex"><svg class="sf s14"><use href="#i-x"/></svg></div>
+        <b>记一笔</b>
+        <div style="width:32px"></div>
+      </div>
+
+      <div class="kinds">
+        <div class="kind on"><svg class="sf s14"><use href="#i-up"/></svg> 支出</div>
+        <div class="kind"><svg class="sf s14"><use href="#i-down"/></svg> 收入</div>
+        <div class="kind"><svg class="sf s14"><use href="#i-swap"/></svg> 转账</div>
+      </div>
+
+      <div class="glass amountbox">
+        <span class="cur">¥</span><span class="val">38.00</span>
+      </div>
+
+      <div class="lbl">分类</div>
+      <div class="cats">
+        <div class="catcell on">
+          <div class="b" style="background:rgba(242,178,60,.26);color:#D99114"><svg class="sf"><use href="#i-food"/></svg></div>餐饮</div>
+        <div class="catcell">
+          <div class="b" style="background:rgba(76,155,232,.16);color:var(--sky)"><svg class="sf"><use href="#i-car"/></svg></div>交通</div>
+        <div class="catcell">
+          <div class="b" style="background:rgba(140,123,240,.16);color:var(--violet)"><svg class="sf"><use href="#i-bag"/></svg></div>购物</div>
+        <div class="catcell">
+          <div class="b" style="background:rgba(43,179,163,.16);color:var(--teal-deep)"><svg class="sf"><use href="#i-house"/></svg></div>居住</div>
+      </div>
+
+      <div class="lbl" style="padding-top:18px">账户</div>
+      <div class="accs">
+        <div class="acc"><svg class="sf s11"><use href="#i-cash"/></svg> 现金</div>
+        <div class="acc on"><svg class="sf s11"><use href="#i-card"/></svg> 储蓄卡</div>
+        <div class="acc"><svg class="sf s11"><use href="#i-card"/></svg> 信用卡</div>
+      </div>
+
+      <div style="height:16px"></div>
+      <div class="inlinefield"><svg class="sf s14" style="color:var(--muted)"><use href="#i-note"/></svg>午饭</div>
+      <div class="inlinefield"><svg class="sf s14" style="color:var(--muted)"><use href="#i-cal"/></svg>2026年12月13日 21:41</div>
+
+      <div class="savebtn">保存</div>
+      <div style="height:30px"></div>
+    </div>
+    <div class="caption">记一笔</div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const SPRING = 'cubic-bezier(.34,1.56,.64,1)';   // 果冻回弹
+  const EASE   = 'cubic-bezier(.22,.61,.36,1)';
+
+  document.querySelectorAll('.tabbar').forEach(function(bar){
+    const pill  = bar.querySelector('.tab-pill');
+    const tabs  = Array.from(bar.querySelectorAll('.tab'));
+    if (!pill || tabs.length === 0) return;
+
+    // 当前激活索引
+    let activeIdx = tabs.findIndex(t => t.classList.contains('on'));
+    if (activeIdx < 0) activeIdx = 0;
+
+    // 无动画地把 pill 放到指定 tab 上
+    function place(idx, animate){
+      const t = tabs[idx];
+      const br = bar.getBoundingClientRect();
+      const tr = t.getBoundingClientRect();
+      const left = tr.left - br.left;
+      pill.style.transition = animate
+        ? 'transform .42s ' + SPRING + ', width .42s ' + SPRING + ', left .42s ' + SPRING
+        : 'none';
+      pill.style.left  = left + 'px';
+      pill.style.width = tr.width + 'px';
+    }
+
+    // 找出覆盖某个 x 坐标的 tab 索引
+    function idxAt(x){
+      const br = bar.getBoundingClientRect();
+      const rel = x - br.left;
+      let best = 0, bestDist = Infinity;
+      tabs.forEach(function(t, i){
+        const tr = t.getBoundingClientRect();
+        const c = tr.left - br.left + tr.width / 2;
+        const d = Math.abs(c - rel);
+        if (d < bestDist) { bestDist = d; best = i; }
+      });
+      return best;
+    }
+
+    // 手指位置直接驱动 pill（跟手，无延迟）
+    function follow(x){
+      const br = bar.getBoundingClientRect();
+      const rel = Math.min(Math.max(x - br.left, 6), br.width - 6);
+      const w = tabs[0].getBoundingClientRect().width;
+      pill.style.transition = 'none';
+      pill.style.left  = (rel - w / 2) + 'px';
+      pill.style.width = w + 'px';
+    }
+
+    let dragging = false;
+
+    bar.addEventListener('pointerdown', function(e){
+      if (e.target.closest('.fab')) return;
+      dragging = true;
+      bar.classList.add('active');
+      bar.setPointerCapture(e.pointerId);
+      follow(e.clientX);
+      const i = idxAt(e.clientX);
+      tabs.forEach((t, k) => t.classList.toggle('press', k === i));
+    });
+
+    bar.addEventListener('pointermove', function(e){
+      if (!dragging) return;
+      follow(e.clientX);
+      const i = idxAt(e.clientX);
+      tabs.forEach((t, k) => t.classList.toggle('press', k === i));
+    });
+
+    function end(e){
+      if (!dragging) return;
+      dragging = false;
+      bar.classList.remove('active');
+      tabs.forEach(t => t.classList.remove('press'));
+
+      const i = idxAt(e.clientX);
+      activeIdx = i;
+      tabs.forEach((t, k) => t.classList.toggle('on', k === i));
+      place(i, true);           // 果冻弹回格子中央
+
+      // 同步切换页面高亮（仅视觉效果）
+      document.querySelectorAll('.phone').forEach(function(ph){
+        if (!ph.contains(bar)) return;
+      });
+    }
+
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', function(e){
+      if (!dragging) return;
+      dragging = false;
+      bar.classList.remove('active');
+      tabs.forEach(t => t.classList.remove('press'));
+      place(activeIdx, true);
+    });
+
+    // 初始定位
+    requestAnimationFrame(() => place(activeIdx, false));
+  });
+})();
+</script>
+</body>
+</html>

@@ -8,7 +8,8 @@ struct PocketLedgerApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .tint(Theme.accent)
+                .preferredColorScheme(.light)
+                .tint(Theme.teal)
         }
     }
 }

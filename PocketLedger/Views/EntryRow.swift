@@ -9,33 +9,40 @@ struct EntryRow: View {
     }
 
     private var category: CategoryItem? { store.category(entry.categoryID) }
-    private var accountName: String { store.account(entry.accountID)?.name ?? "未指定" }
+    private var accountName: String {
+        store.account(entry.accountID)?.name ?? "未指定"
+    }
+    private var subtitle: String {
+        entry.note.isEmpty ? accountName : "\(entry.note) · \(accountName)"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            CategoryBadge(symbol: category?.symbol ?? "questionmark",
-                          color: category?.color ?? Theme.transfer,
-                          size: 40)
+            ToneBadge(symbol: category?.symbol ?? "questionmark",
+                      color: category?.color ?? Theme.sky,
+                      soft: category?.softColor ?? Theme.skySoft,
+                      size: 40)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(category?.name ?? entry.kind.title)
-                    .font(.system(.subheadline, design: .rounded).weight(.medium))
-                    .foregroundStyle(.white)
-                Text(entry.note.isEmpty ? accountName : "\(entry.note) · \(accountName)")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text(Money.signed(entry.amount, kind: entry.kind))
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(entry.kind.tint)
+                    .monospacedDigit()
                 Text(entry.date.formatted(date: .omitted, time: .shortened))
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
             }
         }
         .padding(.horizontal, 16)

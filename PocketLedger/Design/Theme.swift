@@ -4,17 +4,28 @@ import UIKit
 #endif
 
 enum Theme {
-    static let accent = Color(hex: "#5B5BD6")
-    static let income = Color(hex: "#34C759")
-    static let expense = Color(hex: "#FF3B30")
-    static let transfer = Color(hex: "#0A84FF")
+    static let teal = Color(hex: "#2BB3A3")
+    static let tealDeep = Color(hex: "#178F82")
+    static let tealSoft = Color(hex: "#E2F5F3")
+    static let coral = Color(hex: "#FF7A5C")
+    static let coralDeep = Color(hex: "#F2603C")
+    static let coralSoft = Color(hex: "#FFEDE8")
+    static let sky = Color(hex: "#4C9BE8")
+    static let skySoft = Color(hex: "#E8F2FD")
+    static let amber = Color(hex: "#F2B23C")
+    static let amberDeep = Color(hex: "#D99114")
+    static let amberSoft = Color(hex: "#FDF2DF")
+    static let violet = Color(hex: "#8C7BF0")
+    static let violetSoft = Color(hex: "#EFECFD")
 
-    static let bgTop = Color(hex: "#0B0B0F")
-    static let bgBottom = Color(hex: "#15151C")
+    static let ink = Color(hex: "#16211D")
+    static let sub = Color(hex: "#5C6B65")
+    static let muted = Color(hex: "#93A29C")
+    static let hairline = Color(hex: "#16211D").opacity(0.06)
 
-    static let cardStroke = Color.white.opacity(0.10)
-    static let secondaryText = Color.white.opacity(0.58)
-    static let tertiaryText = Color.white.opacity(0.34)
+    static let screenTop = Color(hex: "#F8FCFB")
+    static let screenMid = Color(hex: "#EEF7F5")
+    static let screenBottom = Color(hex: "#E4F0EE")
 }
 
 extension Color {
@@ -39,51 +50,18 @@ extension Color {
     }
 }
 
-// MARK: - 背景
+// MARK: - 触感
 
-struct AmbientBackground: View {
-    @State private var phase: Double = 0
-
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [Theme.bgTop, Theme.bgBottom],
-                           startPoint: .top, endPoint: .bottom)
-
-            // 两团缓慢流动的色团，模拟液态呼吸感
-            GeometryReader { geo in
-                ZStack {
-                    Circle()
-                        .fill(Theme.accent.opacity(0.34))
-                        .frame(width: geo.size.width * 0.9)
-                        .blur(radius: 90)
-                        .offset(x: -geo.size.width * 0.28 + CGFloat(sin(phase)) * 24,
-                                y: -geo.size.height * 0.22 + CGFloat(cos(phase * 0.82)) * 30)
-
-                    Circle()
-                        .fill(Theme.transfer.opacity(0.22))
-                        .frame(width: geo.size.width * 0.7)
-                        .blur(radius: 80)
-                        .offset(x: geo.size.width * 0.32 + CGFloat(cos(phase * 0.7)) * 26,
-                                y: geo.size.height * 0.28 + CGFloat(sin(phase * 1.1)) * 22)
-                }
-            }
-            .ignoresSafeArea()
-        }
-        .ignoresSafeArea()
-        .onAppear {
-            withAnimation(.linear(duration: 26).repeatForever(autoreverses: true)) {
-                phase = .pi * 2
-            }
-        }
-    }
-}
-
-// MARK: - 触摸反馈
-
-struct SoftHaptics {
+enum Haptics {
     static func tap() {
         #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7)
+        #endif
+    }
+
+    static func select() {
+        #if canImport(UIKit)
+        UISelectionFeedbackGenerator().selectionChanged()
         #endif
     }
 
@@ -91,5 +69,87 @@ struct SoftHaptics {
         #if canImport(UIKit)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
+    }
+
+    static func dragTick() {
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.45)
+        #endif
+    }
+}
+
+// MARK: - 动画常量（与 HTML 预览一致）
+
+enum Motion {
+    /// 果冻回弹：过冲 56%
+    static func jelly() -> Animation {
+        .interpolatingSpring(stiffness: 320, damping: 22)
+    }
+
+    static let snap = Animation.spring(response: 0.42, dampingFraction: 0.62)
+    static let soft = Animation.spring(response: 0.45, dampingFraction: 0.85)
+    static let press = Animation.spring(response: 0.28, dampingFraction: 0.72)
+    static let fade = Animation.easeInOut(duration: 0.22)
+}
+
+// MARK: - 背景：四团流动光斑
+
+struct AmbientBackdrop: View {
+    @State private var animate = false
+
+    private struct Blob {
+        let color: Color
+        let size: CGFloat
+        let offset: CGSize
+        let drift: CGSize
+        let duration: Double
+        let reverse: Bool
+    }
+
+    private let blobs: [Blob] = [
+        Blob(color: Color(hex: "#2BB3A3").opacity(0.42), size: 370,
+             offset: CGSize(width: -150, height: -140),
+             drift: CGSize(width: 48, height: 58), duration: 19, reverse: false),
+        Blob(color: Color(hex: "#2E92D4").opacity(0.38), size: 330,
+             offset: CGSize(width: 250, height: 180),
+             drift: CGSize(width: -52, height: 46), duration: 23, reverse: false),
+        Blob(color: Color(hex: "#FF7A5C").opacity(0.26), size: 290,
+             offset: CGSize(width: -100, height: 520),
+             drift: CGSize(width: 48, height: 58), duration: 27, reverse: true),
+        Blob(color: Color(hex: "#8C7BF0").opacity(0.30), size: 270,
+             offset: CGSize(width: 260, height: 620),
+             drift: CGSize(width: -52, height: 46), duration: 31, reverse: true)
+    ]
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                LinearGradient(
+                    colors: [Theme.screenTop, Theme.screenMid, Theme.screenBottom],
+                    startPoint: .top, endPoint: .bottom
+                )
+
+                ForEach(Array(blobs.enumerated()), id: \.offset) { _, blob in
+                    Circle()
+                        .fill(blob.color)
+                        .frame(width: blob.size, height: blob.size)
+                        .blur(radius: 58)
+                        .offset(
+                            x: blob.offset.width + (animate ? blob.drift.width : 0),
+                            y: blob.offset.height + (animate ? blob.drift.height : 0)
+                        )
+                        .scaleEffect(animate ? 1.10 : 1.0)
+                        .animation(
+                            .easeInOut(duration: blob.duration)
+                            .repeatForever(autoreverses: true),
+                            value: animate
+                        )
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+        }
+        .ignoresSafeArea()
+        .onAppear { animate = true }
     }
 }
