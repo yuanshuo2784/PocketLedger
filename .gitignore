@@ -1,0 +1,8 @@
+build/
+DerivedData/
+*.xcuserstate
+*.xcodeproj/xcuserdata/
+PocketLedger.xcodeproj/
+out/
+*.ipa
+.DS_Store
